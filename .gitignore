@@ -1,0 +1,8 @@
+.env
+dl/
+textfile/
+dashboards-archive/
+# Retired Docker variant; the live stack runs natively on Windows (see README).
+docker-compose.yml
+/prometheus.yml
+/alerts.yml

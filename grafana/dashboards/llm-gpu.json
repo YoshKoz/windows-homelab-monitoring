@@ -1,0 +1,130 @@
+{
+  "uid": "llm-gpu",
+  "title": "LLM gateway + GPU",
+  "tags": ["gpu", "llm"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Router",
+      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "llamacpp_router_up", "instant": true }],
+      "fieldConfig": { "defaults": {
+        "mappings": [{ "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }],
+        "color": { "mode": "thresholds" },
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] } } },
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 2, "type": "stat", "title": "Active model",
+      "gridPos": { "x": 4, "y": 0, "w": 8, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "llamacpp_model_state{state=~\"loaded|loading|sleeping\"} == 1", "instant": true, "legendFormat": "{{model}} ({{state}})" }],
+      "fieldConfig": { "defaults": { "noValue": "none loaded", "color": { "mode": "fixed", "fixedColor": "blue" } } },
+      "options": { "textMode": "name", "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 3, "type": "gauge", "title": "VRAM used",
+      "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "nvidia_gpu_memory_used_bytes / nvidia_gpu_memory_total_bytes", "instant": true }],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1,
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 0.8 }, { "color": "red", "value": 0.95 }] } } }
+    },
+    {
+      "id": 4, "type": "stat", "title": "GPU temp",
+      "gridPos": { "x": 16, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "nvidia_gpu_temperature_celsius" }],
+      "fieldConfig": { "defaults": { "unit": "celsius",
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 83 }] } } },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 5, "type": "stat", "title": "Power",
+      "gridPos": { "x": 20, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "nvidia_gpu_power_draw_watts" }],
+      "fieldConfig": { "defaults": { "unit": "watt", "color": { "mode": "fixed", "fixedColor": "orange" } } },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Generation speed (tokens/s)",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "rate(llamacpp:tokens_predicted_total[2m]) / rate(llamacpp:tokens_predicted_seconds_total[2m])", "legendFormat": "gen {{model}}" },
+        { "refId": "B", "expr": "rate(llamacpp:prompt_tokens_total[2m]) / rate(llamacpp:prompt_seconds_total[2m])", "legendFormat": "prompt {{model}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "spanNulls": false, "showPoints": "auto" } } }
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Tokens processed per minute",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum by (model) (increase(llamacpp:tokens_predicted_total[1m]))", "legendFormat": "generated {{model}}" },
+        { "refId": "B", "expr": "sum by (model) (increase(llamacpp:prompt_tokens_total[1m]))", "legendFormat": "prompt {{model}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "bars", "fillOpacity": 60 } } }
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "GPU utilisation",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "nvidia_gpu_utilization_ratio", "legendFormat": "core" },
+        { "refId": "B", "expr": "nvidia_gpu_memory_utilization_ratio", "legendFormat": "memory bus" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } }
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "VRAM",
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "nvidia_gpu_memory_used_bytes", "legendFormat": "used" },
+        { "refId": "B", "expr": "nvidia_gpu_memory_total_bytes", "legendFormat": "total" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 } }
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "Power and temperature",
+      "gridPos": { "x": 0, "y": 20, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "nvidia_gpu_power_draw_watts", "legendFormat": "power W" },
+        { "refId": "B", "expr": "nvidia_gpu_power_limit_watts", "legendFormat": "limit W" },
+        { "refId": "C", "expr": "nvidia_gpu_temperature_celsius", "legendFormat": "temp C" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" },
+        "overrides": [{ "matcher": { "id": "byName", "options": "limit W" }, "properties": [{ "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } }] }] }
+    },
+    {
+      "id": 11, "type": "timeseries", "title": "Requests (processing / deferred)",
+      "gridPos": { "x": 12, "y": 20, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "llamacpp:requests_processing", "legendFormat": "processing {{model}}" },
+        { "refId": "B", "expr": "llamacpp:requests_deferred", "legendFormat": "deferred {{model}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "min": 0, "decimals": 0 } }
+    },
+    {
+      "id": 12, "type": "state-timeline", "title": "Model residency",
+      "gridPos": { "x": 0, "y": 28, "w": 24, "h": 7 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "(max by (model) (llamacpp_model_state{state=\"loaded\"}) * 2 + max by (model) (llamacpp_model_state{state=\"sleeping\"})) and on(model) (max by (model) (max_over_time(llamacpp_model_state{state=~\"loaded|sleeping\"}[$__range])) == 1)", "legendFormat": "{{model}}" }
+      ],
+      "fieldConfig": { "defaults": {
+        "mappings": [{ "type": "value", "options": { "0": { "text": "unloaded", "color": "transparent" }, "1": { "text": "sleeping", "color": "yellow" }, "2": { "text": "loaded", "color": "green" } } }],
+        "color": { "mode": "thresholds" },
+        "thresholds": { "mode": "absolute", "steps": [{ "color": "transparent", "value": null }] } } },
+      "options": { "showValue": "never", "mergeValues": true }
+    }
+  ]
+}

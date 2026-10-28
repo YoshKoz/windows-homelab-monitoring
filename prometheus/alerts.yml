@@ -1,0 +1,191 @@
+groups:
+  - name: stack
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Scrape target {{ $labels.job }} is down"
+          action: "windows: restart the windows_exporter service. grafana/prometheus: Start-ScheduledTask NativeStack-<name>, then read C:\\Tools\\native-stack\\data\\<name>\\ logs."
+      - alert: ServiceProcessMissing
+        expr: absent(windows_process_working_set_private_bytes{process="mysqld"}) or absent(windows_process_working_set_private_bytes{process="glance"}) or absent(windows_process_working_set_private_bytes{process="beszel"})
+        for: 3m
+        labels: {severity: critical}
+        annotations:
+          summary: "mysqld, glance or beszel is not running"
+          action: "Start-ScheduledTask NativeStack-MySQL (or NativeStack-Beszel; Glance: start C:\\Tools\\glance\\glance.exe). mysqld down also stops vmangos."
+      - alert: PrometheusRuleFailures
+        expr: increase(prometheus_rule_evaluation_failures_total[10m]) > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Prometheus rule evaluation is failing"
+          action: "Run promtool check config C:\\Tools\\native-stack\\config\\prometheus.yml and fix the rule it names, then POST /-/reload."
+      - alert: PrometheusReloadFailed
+        expr: prometheus_config_last_reload_successful == 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Last Prometheus config reload failed"
+          action: "Run promtool check config on C:\\Tools\\native-stack\\config\\prometheus.yml, fix, then reload. Old config keeps running meanwhile."
+      - alert: PrometheusStorageNearCap
+        expr: prometheus_tsdb_storage_blocks_bytes > 0.85 * 20e9
+        for: 30m
+        labels: {severity: warning}
+        annotations:
+          summary: "Prometheus TSDB above 85% of the 20 GB size cap"
+          action: "Oldest data is about to be dropped. Lower retention or raise --storage.tsdb.retention.size in the NativeStack-Prometheus task. Check the series count for a cardinality blowup."
+  - name: windows-host
+    rules:
+      - alert: CommitChargeHigh
+        expr: windows_memory_committed_bytes / windows_memory_commit_limit_bytes > 0.90
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Commit charge above 90% of limit ({{ $value | humanizePercentage }})"
+          action: "Open the System Overview top-memory panel, close or restart the biggest process (often a model server or browser). Persistently high: raise the pagefile."
+      - alert: RamAvailableLow
+        expr: windows_memory_available_bytes < 1.5e9
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Available RAM below 1.5 GB"
+          action: "Unload the local LLM (Strata unload) or close the biggest memory process shown on System Overview."
+      - alert: MemoryPressure
+        expr: rate(windows_memory_swap_page_reads_total[5m]) > 500
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Sustained hard page faults ({{ $value | humanize }} reads/s)"
+          action: "Windows is paging heavily. Free RAM as for RamAvailableLow; check the disk holding the pagefile (C:) for latency."
+      - alert: CpuSaturated
+        expr: 100 * (1 - avg(rate(windows_cpu_time_seconds_total{mode="idle"}[5m]))) > 90
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "CPU above 90% for 10 minutes"
+          action: "Check the top-CPU panel. Runaway process: end it. Defender or indexer scan: wait it out. Unknown: Task Manager, sort by CPU."
+      - alert: DiskSpaceLow
+        expr: windows_logical_disk_free_bytes / windows_logical_disk_size_bytes < 0.10 and windows_logical_disk_size_bytes > 50e9
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Volume {{ $labels.volume }} below 10% free"
+          action: "Free space on that volume: find big folders (WizTree or ff size:>1gb), remove caches and old downloads, shrink the WSL vhdx. Do not delete user data without checking."
+      - alert: DiskSpaceCritical
+        expr: windows_logical_disk_free_bytes / windows_logical_disk_size_bytes < 0.05 and windows_logical_disk_size_bytes > 50e9
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Volume {{ $labels.volume }} below 5% free"
+          action: "Act now: writes will start failing (databases, TSDB, pagefile). Free at least 10% of the volume immediately."
+      - alert: DiskLatencyHigh
+        expr: rate(windows_physical_disk_read_latency_seconds_total[5m]) / rate(windows_physical_disk_reads_total[5m]) > 0.1
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Disk {{ $labels.disk }} read latency above 100 ms"
+          action: "A drive is struggling. Check its SMART panel and cable/port (USB drives). Stop heavy copies to it; if it repeats, back it up and replace it."
+      - alert: GpuHot
+        expr: windows_gpu_temperature_celsius > 80
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "GPU {{ $labels.luid }} above 80 C"
+          action: "Stop the GPU load (model server, game). Check fans (GPU Fan2 is known dead) and case airflow."
+      - alert: GpuCritical
+        expr: windows_gpu_temperature_celsius > 90
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "GPU {{ $labels.luid }} above 90 C"
+          action: "Stop all GPU work now to avoid throttling or damage, then fix cooling before resuming."
+      - alert: VramNearlyFull
+        expr: (windows_gpu_adapter_memory_dedicated_bytes / on(luid) windows_gpu_dedicated_video_memory_size_bytes > 0.95) and on(luid) (windows_gpu_dedicated_video_memory_size_bytes > 4e9)
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Dedicated VRAM above 95% on {{ $labels.luid }}"
+          action: "Unload a model or close a GPU app; apps will otherwise spill into system RAM and slow down."
+      - alert: ClockDrift
+        expr: abs(windows_time_computed_time_offset_seconds) > 5
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "System clock off by more than 5 s"
+          action: "Run w32tm /resync from an elevated shell. Persistent: check the Windows Time service and the NTP source."
+      - alert: WslKeepingVmAlive
+        expr: windows_process_working_set_private_bytes{process="vmmemWSL"} > 0
+        for: 30m
+        labels: {severity: info}
+        annotations:
+          summary: "The WSL VM has been running for 30 minutes"
+          action: "Nothing needs WSL any more. wsl --shutdown, and find what restarted it (a wsl.exe parent process, MCP server or terminal)."
+  - name: storage-health
+    rules:
+      - alert: SmartUnhealthy
+        expr: smart_healthy == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "SMART failing on {{ $labels.model }}"
+          action: "Back up that drive now, before anything else. Then replace it. Do not run heavy writes on it."
+      - alert: DriveBadSectors
+        expr: smart_ata_reallocated_sectors > 0 or smart_ata_current_pending_sectors > 0 or smart_ata_offline_uncorrectable > 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Bad sectors on {{ $labels.model }}"
+          action: "The drive is degrading. Copy its data off now and plan a replacement. Watch whether the count keeps rising."
+      - alert: NvmeWearHigh
+        expr: smart_nvme_percentage_used > 80 or smart_nvme_media_errors > 0
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "NVMe wear or media errors on {{ $labels.model }}"
+          action: "Plan replacement. Move write-heavy data (logs, caches, models) off this drive and keep a current backup."
+      - alert: SmartDataStale
+        expr: time() - smart_exporter_last_run_timestamp_seconds > 1800
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "SMART exporter has not run for 30 minutes"
+          action: "Run Start-ScheduledTask SmartExporter, then check smart-exporter.ps1 output and that smartctl still works."
+      - alert: SmartDriveUnreadable
+        expr: smart_scan_timeout == 1
+        for: 1h
+        labels: {severity: info}
+        annotations:
+          summary: "SMART scan times out on {{ $labels.device }} (no health data)"
+          action: "This drive is not monitored (likely the USB Elements drive). Check it manually with CrystalDiskInfo or smartctl -d sat; keep its data backed up."
+  - name: gpu-llm
+    rules:
+      - alert: NvidiaSmiFailing
+        expr: nvidia_smi_up == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "nvidia-smi fails from the llm exporter"
+          action: "Driver crash or reset likely; check Event Viewer (nvlddmkm) and run nvidia-smi by hand."
+      - alert: LlamaRouterDown
+        expr: llamacpp_router_up == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "llama-server router on :8028 does not answer"
+          action: "Start-ScheduledTask LlamaServer, then read C:\\Tools\\server-router\\logs\\LlamaServer.log."
+  - name: recording
+    rules:
+      - record: host:cpu_utilisation:ratio
+        expr: 1 - avg(rate(windows_cpu_time_seconds_total{mode="idle"}[2m]))
+      - record: host:commit_charge:ratio
+        expr: windows_memory_committed_bytes / windows_memory_commit_limit_bytes
+      - record: host:process_cpu_cores:rate2m
+        expr: sum by (process) (rate(windows_process_cpu_time_seconds_total[2m]))
+      - record: host:process_private_bytes
+        expr: sum by (process) (windows_process_working_set_private_bytes)
+      - record: host:disk_free:ratio
+        expr: windows_logical_disk_free_bytes / windows_logical_disk_size_bytes
+      - record: host:gpu_vram_used:ratio
+        expr: windows_gpu_adapter_memory_dedicated_bytes / on(luid) windows_gpu_dedicated_video_memory_size_bytes

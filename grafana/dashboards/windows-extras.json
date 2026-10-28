@@ -1,0 +1,293 @@
+{
+  "uid": "windows-extras",
+  "title": "Windows Extras (GPU, TCP, services)",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "to": "now",
+    "from": "now-3h"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "GPU temperature",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "y": 0,
+        "x": 0
+      },
+      "fieldConfig": {
+        "overrides": [],
+        "defaults": {
+          "unit": "celsius"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "windows_gpu_temperature_celsius * on(luid) group_left(name) windows_gpu_info",
+          "legendFormat": "{{name}} {{engtype}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "GPU power usage",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "y": 0,
+        "x": 12
+      },
+      "fieldConfig": {
+        "overrides": [],
+        "defaults": {
+          "unit": "percentunit"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "windows_gpu_power_usage_ratio * on(luid) group_left(name) windows_gpu_info",
+          "legendFormat": "{{name}} {{engtype}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "GPU fan speed",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "y": 8,
+        "x": 0
+      },
+      "fieldConfig": {
+        "overrides": [],
+        "defaults": {
+          "unit": "rpm"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "windows_gpu_fan_speed_rpm * on(luid) group_left(name) windows_gpu_info",
+          "legendFormat": "{{name}} {{engtype}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "GPU dedicated VRAM in use",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "y": 8,
+        "x": 12
+      },
+      "fieldConfig": {
+        "overrides": [],
+        "defaults": {
+          "unit": "bytes"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "windows_gpu_adapter_memory_dedicated_bytes * on(luid) group_left(name) windows_gpu_info",
+          "legendFormat": "{{name}} {{engtype}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "GPU engine utilisation",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "y": 16,
+        "x": 0
+      },
+      "fieldConfig": {
+        "overrides": [],
+        "defaults": {
+          "unit": "percentunit"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (luid, name, engtype) (rate(windows_gpu_engine_time_seconds_total[1m]) * on(luid) group_left(name) windows_gpu_info)",
+          "legendFormat": "{{name}} {{engtype}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "GPU engine clock",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "y": 16,
+        "x": 12
+      },
+      "fieldConfig": {
+        "overrides": [],
+        "defaults": {
+          "unit": "hertz"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "windows_gpu_engine_frequency_hertz * on(luid) group_left(name) windows_gpu_info",
+          "legendFormat": "{{name}} {{engtype}}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "TCP connections established",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "y": 24,
+        "x": 0
+      },
+      "fieldConfig": {
+        "overrides": [],
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "windows_tcp_connections_established",
+          "legendFormat": "{{name}} {{engtype}}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Pagefile used",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "y": 24,
+        "x": 12
+      },
+      "fieldConfig": {
+        "overrides": [],
+        "defaults": {
+          "unit": "bytes"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "windows_pagefile_limit_bytes - windows_pagefile_free_bytes",
+          "legendFormat": "{{name}} {{engtype}}"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Services running",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "y": 32,
+        "x": 0
+      },
+      "fieldConfig": {
+        "overrides": [],
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(windows_service_state{state=\"running\"})",
+          "legendFormat": "{{name}} {{engtype}}"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Process count",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "y": 32,
+        "x": 12
+      },
+      "fieldConfig": {
+        "overrides": [],
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(windows_process_info)",
+          "legendFormat": "{{name}} {{engtype}}"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: default
+    folder: ''
+    type: file
+    options: {path: C:/Tools/native-stack/config/grafana/dashboards}
